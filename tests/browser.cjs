@@ -33,6 +33,17 @@ async function main() {
       await page.goto(pathToFileURL(packed).href);
     }
     const input = id => page.locator("#" + id);
+    async function accountAction(id) {
+      if (!await input("accountTools").getAttribute("open").then(value => value !== null)) {
+        await input("accountTools").locator("summary").click();
+      }
+      await input(id).click();
+    }
+    async function openFilters() {
+      if (await input("practiceFilters").getAttribute("open") === null) {
+        await input("practiceFilters").locator(":scope > summary").click();
+      }
+    }
     async function credentials(name, pass, action) {
       await input("username").fill(name);
       await input("password").fill(pass);
@@ -54,6 +65,10 @@ async function main() {
     assert.equal(await page.locator("html").getAttribute("lang"),"zh-CN");
     await credentials("local-test-a","test-a-1234","register");
     await input("workspace").waitFor({state:"visible"});
+    if (devices[device]?.viewport.width <= 720) {
+      assert.equal(await input("practiceFilters").getAttribute("open"),null);
+    }
+    await openFilters();
     assert.equal(await input("drawing").locator("svg").count(),1);
     assert.ok(await input("drawing").locator("svg title").textContent());
     const graphic = input("drawing").locator("svg");
@@ -120,31 +135,37 @@ async function main() {
     await page.reload();
     await input("workspace").waitFor({state:"visible"});
     assert.match(await input("title").textContent(), /5000/);
-    await input("logout").click();
+    await accountAction("logout");
     await credentials("local-test-a","incorrect","signIn");
     await page.getByText("用户名或密码错误。").waitFor();
     await credentials("local-test-b","test-b-1234","register");
     await input("workspace").waitFor({state:"visible"});
     assert.match(await input("summary").textContent(), /完成 0\/5000/);
-    await input("logout").click();
+    await accountAction("logout");
     await credentials("local-test-a","test-a-1234","signIn");
     await input("workspace").waitFor({state:"visible"});
+    await openFilters();
     assert.match(await input("summary").textContent(), /完成 2\/5000/);
     await input("category").selectOption("平行四边形");
     await input("random").click();
     assert.match(await input("title").textContent(), /平行四边形/);
+    await input("accountTools").locator("summary").click();
+    await input("download").focus();
+    await page.keyboard.press("Escape");
+    assert.equal(await input("accountTools").getAttribute("open"),null);
+    assert.equal(await page.evaluate(() => document.activeElement === document.querySelector("#accountTools > summary")),true);
     const download = page.waitForEvent("download");
-    await input("download").click();
+    await accountAction("download");
     const exported = await download;
     const file = await exported.path();
     const backup = JSON.parse(readFileSync(file,"utf8"));
     assert.ok(Date.parse(backup.marks["1"].answered));
-    await input("clear").click();
+    await accountAction("clear");
     assert.match(await input("summary").textContent(), /完成 0/);
     await input("uploadFile").setInputFiles(file);
     await page.waitForFunction(() => document.getElementById("summary").textContent.includes("完成 2/"));
     const imported = page.waitForEvent("download");
-    await input("download").click();
+    await accountAction("download");
     const restored = JSON.parse(readFileSync(await (await imported).path(),"utf8"));
     assert.equal(restored.marks["1"].answered,backup.marks["1"].answered);
     await input("uploadFile").setInputFiles({name:"large.json",mimeType:"application/json",buffer:Buffer.alloc(2000001,32)});
@@ -177,6 +198,7 @@ async function main() {
     await page.waitForFunction(() => document.getElementById("title").textContent.includes("第 2 题"));
     assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("math-geometry-v1-progress:local-test-a"))),
       {version:9,last:2,marks:{"2":{favorite:true}}});
+    await openFilters();
     await input("search").fill("1");
     await page.evaluate(() => { window.print = () => document.body.dataset.printed = "yes"; });
     await input("print").click();
@@ -198,7 +220,7 @@ async function main() {
       await page.emulateMedia({media:"screen"});
     }
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-    await input("remove").click();
+    await accountAction("remove");
     await input("login").waitFor({state:"visible"});
     assert.equal(await page.evaluate(() => localStorage.getItem("math-geometry-v1-previous-progress-v7:local-test-a")),null);
     await credentials("local-test-a","test-a-1234","signIn");

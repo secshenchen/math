@@ -1,5 +1,6 @@
 """Build the standalone candidate without replacing the published entry."""
 import json
+import base64
 from collections import Counter
 import re
 from html import escape
@@ -46,6 +47,11 @@ def build():
             q[key] = svg.replace("<title>几何关系图</title>",f"<title>{name}</title>",1)
     bank = json.dumps(questions, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     template = (ROOT / "web/app.html").read_text(encoding="utf-8")
+    css = (ROOT / "web/app.css").read_text(encoding="utf-8")
+    font = base64.b64encode((ROOT / "web/fonts/fraunces-normal-latin.woff2").read_bytes()).decode()
+    css = css.replace("__DISPLAY_FONT__", font)
+    license_text = (ROOT / "web/fonts/fraunces-OFL.txt").read_text(encoding="utf-8")
+    template = template.replace("__STYLE__", css).replace("__FONT_LICENSE__", license_text)
     lessons = json.dumps(build_lessons(),ensure_ascii=False,separators=(",",":")).replace("<","\\u003c")
     template = template.replace("__LESSONS__",lessons)
     template = template.replace("__RETIRED8__",json.dumps(retired8))
