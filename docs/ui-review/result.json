@@ -1,0 +1,15 @@
+{
+  "offline": true,
+  "widths": [
+    360,
+    390,
+    720,
+    768,
+    1024,
+    1440
+  ],
+  "fontEmbedded": true,
+  "minimumTargetHeight": 44,
+  "errors": [],
+  "issues": []
+}

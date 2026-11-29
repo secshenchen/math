@@ -2,6 +2,20 @@
 const el = id => document.getElementById(id);
 const bank = JSON.parse(el("bank").textContent);
 const lessons = JSON.parse(el("lessons").textContent);
+// A real, unanswered bank diagram makes the opening spread a preview of practice.
+const coverQuestion = bank.find(q => q.category === "一半模型" && q.modelMode === 18)
+  ?? bank.find(q => q.category === "一半模型");
+el("coverDrawing").innerHTML = coverQuestion.questionSvg;
+const compactPractice = matchMedia("(max-width:720px)");
+function fitPracticeFilters() { el("practiceFilters").open = !compactPractice.matches; }
+fitPracticeFilters();
+compactPractice.addEventListener("change", fitPracticeFilters);
+el("accountTools").addEventListener("keydown", event => {
+  if (event.key === "Escape") {
+    el("accountTools").open = false;
+    el("accountTools").querySelector("summary").focus();
+  }
+});
 const namespace = "math-geometry-v1-";
 const enc = new TextEncoder();
 const read = (key, fallback) => JSON.parse(localStorage.getItem(namespace + key) ?? JSON.stringify(fallback));
@@ -47,6 +61,8 @@ function activate(name) {
   account = name;
   el("login").hidden = true;
   el("workspace").hidden = false;
+  el("coverDrawing").replaceChildren();
+  el("accountTools").open = false;
   el("who").textContent = name;
   const color = read("profile:" + name, {}).color;
   el("avatar").style.backgroundColor = /^#[0-9a-f]{6}$/i.test(color ?? "") ? color : "#2457a6";
@@ -82,6 +98,7 @@ function exit() {
   account = null;
   el("workspace").hidden = true;
   el("login").hidden = false;
+  el("coverDrawing").innerHTML = coverQuestion.questionSvg;
 }
 const counts = new Map();
 for (const q of bank) counts.set(q.category,(counts.get(q.category) ?? 0)+1);
@@ -146,6 +163,9 @@ function render() {
   el("problem").hidden = !current;
   el("empty").hidden = !!current;
   stats();
+  for (const button of el("chapters").children) {
+    button.setAttribute("aria-current", String(!!el("category").value && button.textContent.startsWith(el("category").value + "（")));
+  }
   showLesson(current?.category || el("category").value);
   if (!current) return;
   el("title").textContent = `第 ${current.id} 题 · ${current.category} · ${current.difficulty}`;
